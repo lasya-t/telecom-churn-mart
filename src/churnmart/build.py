@@ -17,9 +17,11 @@ def load(con, sources: dict) -> None:
         con.unregister(f"_{name}")
 
 
-def build(con=None, sources: dict | None = None):
+def build(con=None, sources: dict | None = None, edit=None):
+    """`edit(filename, sql) -> sql` lets a test break a query on purpose."""
     con = con or duckdb.connect()
     load(con, sources or make_sources())
     for f in ("10_snapshots.sql", "20_features_point_in_time.sql", "21_features_naive.sql"):
-        con.execute((SQL / f).read_text())
+        sql = (SQL / f).read_text()
+        con.execute(edit(f, sql) if edit else sql)
     return con
