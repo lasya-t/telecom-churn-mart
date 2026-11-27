@@ -14,7 +14,8 @@ SPLIT = pd.Timestamp("2024-09-01")
 def frame(con, mart: str, extra: list[str] | None = None) -> pd.DataFrame:
     cols = ", ".join(f"f.{c}" for c in FEATURES + (extra or []))
     return con.sql(f"""SELECT f.sub_id, f.snapshot_date, {cols}, l.churn_30d
-                       FROM {mart} f JOIN labels l USING (sub_id, snapshot_date)""").df()
+                       FROM {mart} f JOIN labels l USING (sub_id, snapshot_date)
+                       ORDER BY f.sub_id, f.snapshot_date""").df()  # fixed order: DuckDB may return any
 
 
 def _xy(df: pd.DataFrame, cols: list[str]):
@@ -42,7 +43,7 @@ def score(model, test: pd.DataFrame, cols: list[str], top_share: float = 0.02) -
 
 def experiment(con, seed: int = 0) -> list[dict]:
     pit = frame(con, "features_pit", ["cancellation_tickets"])
-    naive = con.sql("SELECT *, churned_in_2024 AS churn_30d FROM features_naive").df()
+    naive = con.sql("SELECT *, churned_in_2024 AS churn_30d FROM features_naive ORDER BY sub_id").df()
     rng = np.random.default_rng(seed)
     in_train = rng.random(len(naive)) < 0.7  # the notebook's random split
     pit_train, pit_test = pit[pit.snapshot_date < SPLIT], pit[pit.snapshot_date >= SPLIT]
